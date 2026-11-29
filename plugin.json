@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "crossly",
+  "version": "1.0.0",
+  "description": "Run a reselling business from Kiro: crosspost listings to eBay, Poshmark, Mercari, Depop, Etsy and more, manage inventory, orders, sales and offers through the Crossly MCP server.",
+  "author": { "name": "Crossly", "email": "support@crossly.net", "url": "https://crossly.net" },
+  "keywords": ["crossly", "crosslisting", "crosspost", "reseller", "reselling", "ebay", "poshmark", "mercari", "depop", "etsy", "grailed", "listings", "inventory", "orders", "sales", "marketplace"],
+  "homepage": "https://crossly.net/docs/mcp-agent",
+  "repository": "https://github.com/crossly-dev/crossly-kiro",
+  "license": "MIT"
+}

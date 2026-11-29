@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "crossly": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@crossly/mcp"],
+      "env": {
+        "CROSSLY_PAT": "${CROSSLY_PAT}",
+        "CROSSLY_TOOLSETS": "core"
+      }
+    }
+  }
+}
