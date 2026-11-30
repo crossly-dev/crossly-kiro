@@ -1,5 +1,7 @@
 # Crossly power for Kiro
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Docs](https://img.shields.io/badge/docs-crossly.net-0a7cff.svg)](https://crossly.net/docs/mcp-agent)
+
 Run a reselling business from [Kiro](https://kiro.dev). This power connects Kiro to [Crossly](https://crossly.net), the crosslisting platform for resellers, through Crossly's official MCP server [`@crossly/mcp`](https://www.npmjs.com/package/@crossly/mcp).
 
 Ask Kiro things like:
@@ -42,6 +44,11 @@ Requirements: Node.js 20+ (for `npx`) and a Crossly account.
 - Email: support@crossly.net
 - Docs: https://crossly.net/docs/mcp-agent
 - Issues: https://github.com/crossly-dev/crossly-kiro/issues
+
+## Links
+
+- [Create a free Crossly account](https://crossly.net/register)
+- [All Crossly developer tools](https://github.com/crossly-dev)
 
 ## License
 
