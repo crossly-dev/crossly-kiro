@@ -18,8 +18,8 @@ jobs:
         run: |
           curl -fsSL https://agent-plugins.org/schemas/1.0.0/plugin.schema.json -o /tmp/plugin.schema.json
           curl -fsSL https://agent-plugins.org/schemas/1.0.0/mcp.schema.json -o /tmp/mcp.schema.json
-          npx -y ajv-cli@5 validate --spec=draft2020 --strict=false -c ajv-formats -s /tmp/plugin.schema.json -d plugin.json
-          npx -y ajv-cli@5 validate --spec=draft2020 --strict=false -c ajv-formats -s /tmp/mcp.schema.json -d mcp.json
+          npx -y -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft2020 --strict=false -c ajv-formats -s /tmp/plugin.schema.json -d plugin.json
+          npx -y -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft2020 --strict=false -c ajv-formats -s /tmp/mcp.schema.json -d mcp.json
       - name: Every skill has name and description frontmatter matching its folder
         run: |
           status=0
