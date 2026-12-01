@@ -1,50 +1,69 @@
 ---
 name: crossly-setup
-description: Connect Kiro to a Crossly seller account through this power's MCP server (@crossly/mcp): create a personal access token with the right scopes, approve the CROSSLY_PAT environment variable, choose toolsets, and check the connection with get_me. Use when the Crossly tools are missing or failing, or before the first Crossly task.
+description: Connect an AI agent to a Crossly store and get its marketplaces ready to sell. Add the hosted Crossly MCP server (https://crossly.net/mcp, OAuth sign-in) or the local npx @crossly/mcp server with a personal access token, confirm the connection, then check which marketplaces (eBay, Poshmark, Mercari, Depop, Etsy and more) are connected, healthy or need a fresh sign-in, and walk the seller through connecting the missing ones. Use when a seller is setting up Crossly in an agent for the first time, when Crossly tools are missing or return 401, or when asked which marketplaces are connected.
 ---
 
-# Set up the Crossly power
+# Set up Crossly and connect marketplaces
 
-The power runs Crossly's official MCP server, `npx -y @crossly/mcp`, which exposes the Crossly seller API as tools. Every call is made as the owner of the token, and the API enforces the token's scopes.
+Crossly (https://crossly.net) lists one inventory on many marketplaces. This skill gets the Crossly tools working in
+the agent, then makes sure the seller's marketplace accounts are connected and healthy.
 
-## 1. Create a token
+## 1. Add the Crossly MCP server
 
-1. Sign in at https://crossly.net and open **Settings → API & developers → Personal Access Tokens**.
-2. Create a token. Give it only the scopes the task needs:
-   - Read-only assistant: `inventory:read`, `listings:read`, `orders:read`, `sales:read`, `analytics:read`.
-   - Crossposting and edits: add `inventory:write` and `listings:write`.
-   - Shipping: add `orders:write` (tracking numbers).
-3. Copy it. It starts with `crossly_pat_live_` (or `crossly_pat_test_` for the sandbox).
+If the Crossly tools (for example `get_me`) are already available, skip to step 2.
 
-## 2. Give it to Kiro
+**Hosted (recommended).** Add a remote MCP server named `crossly` with the URL `https://crossly.net/mcp`
+(Streamable HTTP). The client opens a browser to sign in to Crossly with OAuth; nothing to paste.
 
-The power's `mcp.json` reads the token from the `CROSSLY_PAT` environment variable:
-
-```bash
-export CROSSLY_PAT=crossly_pat_live_...
+```json
+{ "mcpServers": { "crossly": { "url": "https://crossly.net/mcp" } } }
 ```
 
-Set it in the shell profile Kiro starts from, then restart Kiro. Kiro only expands environment variables you approve: when it warns about `CROSSLY_PAT`, approve it (Settings → **Mcp Approved Env Vars**).
+**Local (stdio).** For clients without remote MCP support, run the npm package with a personal access token:
 
-## 3. Toolsets
+```json
+{
+  "mcpServers": {
+    "crossly": { "command": "npx", "args": ["-y", "@crossly/mcp"], "env": { "CROSSLY_PAT": "<token>" } }
+  }
+}
+```
 
-`CROSSLY_TOOLSETS=core` loads the everyday tools: listings, inventory, orders, marketplaces, messages and analytics. To change it, edit `CROSSLY_TOOLSETS` in the power's `mcp.json` (comma-separated toolset names, or `all` for every seller endpoint). Fewer tools keep the agent fast and accurate.
+Mint the token at https://crossly.net/settings/api/tokens/new with only the scopes the agent needs. Never write a
+real token into a file that gets committed. Clients that send custom headers can also use the hosted URL with
+`Authorization: Bearer <token>`.
 
-## 4. Check the connection
+No account yet? Sign up free at https://crossly.net/register. Full guide: https://crossly.net/docs/mcp-agent
 
-Call `get_me`. It returns the account the token belongs to. Then `list_listings` with a small `limit` confirms read access.
+## 2. Confirm the connection
 
-| Symptom | Cause | Fix |
-|---|---|---|
-| Crossly tools missing, or the server says the token is missing | Variable unset or not approved | Export it, approve it in Kiro, restart |
-| 401 on every tool | Token revoked, mistyped or expired | Create a new token |
-| 403 on one tool | Token lacks that scope | Add the scope (create a new token) |
-| 429 | Rate limit | Wait for `Retry-After`, then retry |
+Call `get_me`. It returns the signed-in seller and store. A 401 means the sign-in expired or the token was revoked:
+reconnect the server (hosted) or mint a new token (local). A 403 that names a scope means the token lacks that scope.
 
-## Working rules for the agent
+## 3. Check the marketplaces
 
-- Read before you write: look the listing or order up first, and confirm destructive actions (delist, delete, bulk price changes) with the user.
-- Crossposting is asynchronous: after creating a listing, poll it until each marketplace is live or failed (see the **crossly-crosspost** skill).
-- Never print the token.
+1. `get_connections_health` lists every marketplace account with how it signs in (OAuth or browser session), when
+   Crossly last saw it work and an expiry forecast. Start with this one.
+2. `list_platform_accounts` shows the session-based accounts (Poshmark, Mercari, Depop, Facebook, Grailed, Vinted,
+   Whatnot, Vestiaire, OfferUp, Curtsy), one row per account slot.
+3. `list_connections` shows the OAuth/API marketplaces (eBay, Etsy, Shopify, Amazon, Walmart and others).
 
-Docs: https://crossly.net/docs/mcp-agent · Support: support@crossly.net
+Summarize as a short table: marketplace, account, status (working, expiring soon, needs sign-in, not connected).
+
+## 4. Connect what is missing
+
+- **OAuth marketplaces** (eBay, Etsy, Shopify, Amazon, Walmart...): call `oauth_init_url` with the platform and give
+  the seller the returned link to approve in their browser. Or send them to https://crossly.net/settings/connections.
+- **Session marketplaces** (Poshmark, Mercari, Depop...): the seller signs in to the marketplace in their browser with
+  the Crossly browser extension or desktop app installed, and Crossly picks the session up. Then call
+  `connect_platform` with the platform to revive and verify the account. If it reports that no account row exists
+  yet, the extension has not synced: ask the seller to open the marketplace once with the extension enabled, then retry.
+- An account that needs a sign-in is fixed the same way: sign in again on the marketplace, then `connect_platform`.
+
+Run `get_connections_health` again and confirm each marketplace now shows as working.
+
+## Rules
+
+- Crossly tools act on the seller's real store and live marketplace listings. Read before you write.
+- Never ask the seller to paste a marketplace password into the chat. Sign-ins happen on the marketplace or the Crossly site.
+- Next steps: **crossly-crosspost-listing** to list items, **crossly-daily-sales-report** for a daily summary.

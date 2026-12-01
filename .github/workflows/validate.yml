@@ -1,0 +1,42 @@
+name: validate
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: plugin.json and mcp.json against the Agent Plugins 1.0.0 schemas
+        run: |
+          curl -fsSL https://agent-plugins.org/schemas/1.0.0/plugin.schema.json -o /tmp/plugin.schema.json
+          curl -fsSL https://agent-plugins.org/schemas/1.0.0/mcp.schema.json -o /tmp/mcp.schema.json
+          npx -y ajv-cli@5 validate --spec=draft2020 --strict=false -c ajv-formats -s /tmp/plugin.schema.json -d plugin.json
+          npx -y ajv-cli@5 validate --spec=draft2020 --strict=false -c ajv-formats -s /tmp/mcp.schema.json -d mcp.json
+      - name: Every skill has name and description frontmatter matching its folder
+        run: |
+          status=0
+          for f in skills/*/SKILL.md; do
+            d=$(basename "$(dirname "$f")")
+            head -1 "$f" | grep -qx -- '---' || { echo "::error file=$f::no frontmatter"; status=1; }
+            grep -qx "name: $d" "$f" || { echo "::error file=$f::name must be $d"; status=1; }
+            grep -q '^description: .' "$f" || { echo "::error file=$f::description missing"; status=1; }
+          done
+          test -f dev.kiro/INSTRUCTIONS.md || { echo "::error::dev.kiro/INSTRUCTIONS.md missing"; status=1; }
+          exit $status
+      - name: Skills stay in step with crossly-dev/crossly-skills
+        run: |
+          git clone -q --depth 1 https://github.com/crossly-dev/crossly-skills /tmp/upstream
+          status=0
+          for d in skills/*/; do
+            s=$(basename "$d")
+            diff -u "/tmp/upstream/skills/$s/SKILL.md" "skills/$s/SKILL.md" || { echo "::error file=skills/$s/SKILL.md::differs from crossly-skills"; status=1; }
+          done
+          exit $status

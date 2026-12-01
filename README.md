@@ -2,41 +2,62 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Docs](https://img.shields.io/badge/docs-crossly.net-0a7cff.svg)](https://crossly.net/docs/mcp-agent)
 
-Run a reselling business from [Kiro](https://kiro.dev). This power connects Kiro to [Crossly](https://crossly.net), the crosslisting platform for resellers, through Crossly's official MCP server [`@crossly/mcp`](https://www.npmjs.com/package/@crossly/mcp).
+Run a reselling business from [Kiro](https://kiro.dev). This power connects Kiro to [Crossly](https://crossly.net), the crosslisting platform for resellers, through Crossly's hosted MCP server at `https://crossly.net/mcp`. Sign-in is OAuth: no API key to copy.
 
 Ask Kiro things like:
 
-- "List these 5 items on eBay, Poshmark and Mercari."
-- "Which of my listings have been up for 60+ days without a sale? Drop them 10%."
-- "What sold this week, and what was my profit after fees?"
-- "Add tracking 1Z999AA10123456784 to my latest Poshmark order."
+- "Crosspost my newest 5 items to Poshmark and Mercari."
+- "Give me today's sales report."
+- "Go through my open offers; never go below 80%."
+- "Something sold on eBay but is still up on Depop. Fix it."
 
 ## What's inside
 
 | File | Purpose |
 |---|---|
-| `plugin.json` | Power manifest (name, description, activation keywords) |
-| `mcp.json` | Runs `npx -y @crossly/mcp` with your token from `CROSSLY_PAT` |
-| `skills/crossly-setup` | Token, scopes, approving the env var, toolsets, troubleshooting |
-| `skills/crossly-crosspost` | Create, crosspost, poll, edit and delist listings |
-| `skills/crossly-orders-sales` | Orders, tracking, sales and profit |
+| `plugin.json` | Power manifest (Agent Plugins 1.0.0): name, description, activation keywords |
+| `mcp.json` | Crossly's hosted MCP server (`streamable-http`, `https://crossly.net/mcp`, OAuth with dynamic client registration) |
+| `dev.kiro/INSTRUCTIONS.md` | Power overview Kiro reads on activation |
+| `dev.kiro/steering/crossly.md` | Ground rules: read before writing, confirm before anything that changes listings, prices or money |
+| `skills/crossly-setup` | Confirm the connection, check marketplace health, connect missing marketplaces |
+| `skills/crossly-crosspost-listing` | Preflight, fill required fields, confirm, crosspost one or many items, report results |
+| `skills/crossly-daily-sales-report` | Today's checklist, sales and profit, split by marketplace, what needs a decision (read-only) |
+| `skills/crossly-handle-offers` | Offers checked against each listing's floor; responds only with your approval |
+| `skills/crossly-stock-fix` | Failed delists after a sale, marketplace drift, recounts, channel caps, source-store resync |
+
+The skills are copied from [crossly-dev/crossly-skills](https://github.com/crossly-dev/crossly-skills); CI keeps them identical and validates the manifests against the Agent Plugins schemas.
 
 ## Install
 
 1. In Kiro open **Powers → Add Custom Power → Import power from GitHub** and paste `https://github.com/crossly-dev/crossly-kiro`.
-2. Create a personal access token at crossly.net → **Settings → API & developers → Personal Access Tokens** (least-privilege scopes: see `skills/crossly-setup`).
-3. Export it where Kiro can read it, then restart Kiro and approve `CROSSLY_PAT` when Kiro asks:
-   ```bash
-   export CROSSLY_PAT=crossly_pat_live_...
-   ```
-4. Ask Kiro: "Who am I on Crossly?" It should call `get_me` and answer with your account.
+2. Ask Kiro: "Who am I on Crossly?" Kiro opens the Crossly sign-in in your browser. Approve, and Kiro calls `get_me` and answers with your account.
 
-Requirements: Node.js 20+ (for `npx`) and a Crossly account.
+You need a Crossly account ([free sign-up](https://crossly.net/register)).
+
+### Local server instead (token)
+
+To run the server on your machine with a personal access token, replace `mcp.json` with:
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "crossly": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@crossly/mcp"],
+      "env": { "CROSSLY_PAT": "${CROSSLY_PAT}" }
+    }
+  }
+}
+```
+
+Create the token at crossly.net → Settings → API & developers → Personal Access Tokens, export it as `CROSSLY_PAT`, restart Kiro and approve the variable. Requires Node.js 20+.
 
 ## Privacy and security
 
-- The MCP server runs on your machine and talks only to the Crossly API (`https://crossly.net/api`), using your token. Nothing is sent to third parties.
-- Your token stays in your environment; the power never stores it. Revoke it any time in Crossly's settings.
+- The power talks only to Crossly (`https://crossly.net`). The OAuth sign-in grants only the scopes you approve; revoke it any time in Crossly under Settings → API & developers → Connected apps.
+- The power stores no credentials. Kiro keeps the OAuth tokens.
 - Crossly's privacy policy: https://crossly.net/legal/privacy · Terms: https://crossly.net/legal/terms
 
 ## Support
