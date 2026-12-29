@@ -31,7 +31,7 @@ Use the same `days` and `tz` in every analytics call below, and name the exact w
   Use these totals; never add up `list_sales` pages yourself.
 - `get_analytics_by_platform` with the same `days` and `tz`: which marketplaces sold.
 - `get_analytics_timeseries` with the same `days` and `tz`: the day-by-day trend (best and slowest day).
-- `list_orders` filtered to pending: what still has to ship, oldest first.
+- `list_orders` with status needs_fulfillment: what still has to ship. Show the oldest first.
 - `list_delist_outcomes` filtered to failed: sales where the item is still live on another marketplace. These risk a
   double sale and go first in the report.
 - Open offers: `list_crossly_offers` with status pending (storefront offers), and `list_conversations` with the
@@ -52,6 +52,6 @@ Each analytics tool says whether a value is in dollars or cents; convert cents b
 
 ## 4. Follow-ups
 
-Offer next steps without doing them: retry a failed delist (**crossly-stock-fix**), answer offers
+Offer next steps without doing them: retry a failed delist or fix a stock problem (**crossly-stock-fix**), answer offers
 (**crossly-handle-offers**), or relist stale items. Sales numbers are private: keep them in the chat and write a
 file only if the seller asks.

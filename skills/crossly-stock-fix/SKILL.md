@@ -1,70 +1,84 @@
 ---
 name: crossly-stock-fix
-description: Find and fix inventory and stock problems in a Crossly store with the Crossly MCP tools. Items that sold but are still live on another marketplace (failed delists), stock or listing fields that disagree with a marketplace, held units that are still listed, wrong quantities after a recount, per-marketplace caps and buffers, and a source store that drifted out of sync. Shows each problem, proposes the fix, and applies only what the seller approves. Use when a seller reports an oversell or double sale, wrong stock, a listing still up after it sold, or asks to sync inventory.
+description: Find and fix inventory and stock problems in a Crossly store with the Crossly MCP tools. Items that sold but are still live on another marketplace (failed delists), the listing issue queue (quantity or price out of line with a marketplace, partly delisted, hidden or stale listings, failed publishes), wrong counts after a recount, and listings that have to come down. Shows each problem, proposes the fix, and applies only what the seller approves. Use when a seller reports an oversell or double sale, wrong stock, a listing still up after it sold, or asks to check their stock.
 ---
 
-# Inventory sync and stock fixes
+# Stock problems and fixes
 
 Needs the Crossly MCP server (see **crossly-setup**). Fixes change what buyers can order, so show each change and get
 approval first. Work from the most urgent problem down.
 
 ## 1. Sold but still live (double-sale risk)
 
-`list_delist_outcomes` filtered to failed lists recent sales where the item is still live on another marketplace,
-with the error per marketplace. Explain each error (often an expired marketplace sign-in, see **crossly-setup**) and,
-once approved, call `retry_delist_outcome` with the sale id and marketplace. A result saying it is already delisted
-means nothing is left to do.
+`list_delist_outcomes` with status failed lists recent sales where the item is still live on another marketplace,
+with what happened on each marketplace. `list_listings` with status sold and `stillLive` true finds the same risk
+from the listing side.
 
-## 2. Marketplace drift
+Explain each failure (often a marketplace account that needs reconnecting, see **crossly-setup**) and, once approved,
+call `retry_delist_outcome` with the sale id and the marketplace. A result saying it is already delisted means
+nothing is left to do.
 
-For a listing the seller names, `listing_list_discrepancies` shows fields where Crossly and the marketplace disagree:
-quantity, price, title, condition, category, brand or size. Resolve each with `listing_resolve_discrepancy`, using an
-action that matches the row's source: accept the marketplace's value, push Crossly's value, sync from the master
-item, relist, or dismiss. Recommend one and say why.
+## 2. The listing issue queue
 
-## 3. Held units still listed
+`get_listing_issues` lists what needs attention across the seller's listings, most severe first: sold but still
+live, partly delisted, quantity or price out of line with a marketplace, missing SKU, failed publish, stale sync,
+hidden by the marketplace. Pass `type` for one kind, or `listingId` for one listing. Each issue names the listing,
+the marketplace, the reason and the fix that can be run for it.
 
-`list_inventory_hold_issues` finds items whose units are all held for a program while a marketplace listing is still
-live (held_but_listed), and holds that ran past their expiry but still keep units off sale
-(expired_hold_unreleased, with the `holdIds`). `list_inventory_holds` with the inventory item id shows each hold:
-what it is for, how many units and until when. Propose one of these, as the seller prefers:
+For each issue, say what the fix would do and recommend one of:
 
-- Take the listing down: `delist` with the listing id, and `platforms` to limit it to the marketplaces named in the
-  issue. Without `platforms` it delists everywhere.
-- Free the units: `release_inventory_hold` with the hold id. Only when the program no longer needs the stock (a
-  quote or booking that fell through, or an expired hold): releasing a live hold lets another buyer take promised
-  units.
+- Run the fix: `fix_listing_issue` with the issue's `key`. Some fixes act on the marketplace: a delist takes a live
+  listing down and a price fix changes a live price. Run those only when the seller asked for it or the item is sold
+  out.
+- Set it aside: `dismiss_listing_issue` with the `key` for 7 days, 30 days or for good. Only when the seller says the
+  issue is expected.
+- Leave it for the Crossly app: adding a missing SKU and resolving variations cannot be run from here. The seller
+  does those in Crossly at https://crossly.net.
 
-After an approved fix, run `list_inventory_hold_issues` again and confirm the issue is gone.
+After approved fixes, read `get_listing_issues` again and confirm the issues are gone.
 
-## 4. Correct the counts
+## 3. Correct the counts
 
-- One item: `adjust_stock` with either a signed change or the count to end at, plus a reason that matches the
-  direction (received, found or returned for increases; damaged, lost and similar for decreases).
-- Many items: `bulk_set_inventory_quantity` (one value for all, or a value per item).
-- After a physical recount, show the before and after per item before saving. `list_stock_adjustments` shows the
-  history when the seller asks why a number changed.
+Read the current numbers first: `list_inventory` (by `search` or `sku`) and `get_inventory_item`, which also shows
+every marketplace the item is listed on.
 
-Crossly pushes the new available quantity to every linked marketplace that supports quantity.
+Change stock with `adjust_stock`: either `delta` (a signed change, such as +3 or -1) or `setTo` (the count to end
+at), never both, plus a reason that fits the direction: received, found or returned for increases; damaged, lost or
+written_off for decreases; recount, transfer or correction otherwise. Tell the seller before saving that:
 
-## 5. Per-marketplace limits
+- the new count is pushed to every marketplace the item is on, and a count of 0 ends its listings;
+- lost and written_off also record the item's cost as a write-off in the seller's books.
 
-If one marketplace should show fewer units (a cap or a safety buffer), or should never receive quantity updates, read
-`get_channel_account_settings` and change it with `set_channel_account_settings` after approval.
+After a physical recount, show the before and after for every item and get approval before saving any of them.
 
-## 6. Source store out of sync
+`update_inventory_item` edits the catalog record (title, SKU, cost and so on). Its `quantity` is stored in Crossly
+only and is not pushed to live listings, so use `adjust_stock` for stock corrections.
 
-If inventory comes from a source store (for example Shopify), `list_source_sync` shows its settings, status, last
-run and last error.
+## 4. Failed publishes
 
-`sync_source_now` re-reads the store's whole catalogue and applies every new product, edit, stock change and removal
-in one background run. There is no preview and no per-item approval. For the fields the store owns (by default
-title, description, price, images and quantity) the store's values replace Crossly's, including stock corrections
-made in Crossly, and a product removed from the store is delisted according to the store's deletion setting. Before
-running it, tell the seller exactly that, name the store, and get a yes to the full-catalogue sync itself: a general
-"fix my stock" is not enough. Afterwards read `list_source_sync` again for the result or the error.
+`list_publish_tasks` with `state` failed shows the crosspost, update, delist and relist jobs that failed, each with
+the marketplace's error. Fix the cause when the error names one, then `retry_publish_tasks` with the task ids. If
+the seller no longer wants that listing on that marketplace, `discard_publish_task` removes the failed task and
+sends nothing.
+
+## 5. Take a listing down
+
+When an item is gone and a listing is still up, `delist` with the listing id and `platforms` to limit it to the
+marketplaces named. Without `platforms` it is taken down from every marketplace it is live on, so name them unless
+the seller wants it gone everywhere.
+
+## Done in the Crossly app
+
+These are not available through this power's tools. Send the seller to https://crossly.net for them:
+
+- choosing field by field between Crossly's value and a marketplace's value for a listing;
+- inventory holds, and releasing held units;
+- setting quantities for many items at once;
+- per-marketplace quantity caps and safety buffers;
+- syncing from a source store;
+- the history of stock adjustments.
 
 ## Report
 
-List what was fixed, what was left as is, and anything that still needs the seller (a marketplace sign-in, or a
-decision on a discrepancy).
+List what was fixed, what was left as is, and anything that still needs the seller (a marketplace account to
+reconnect, or one of the fixes above that is done in the Crossly app).

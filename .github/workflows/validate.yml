@@ -31,12 +31,33 @@ jobs:
           done
           test -f dev.kiro/INSTRUCTIONS.md || { echo "::error::dev.kiro/INSTRUCTIONS.md missing"; status=1; }
           exit $status
-      - name: Skills stay in step with crossly-dev/crossly-skills
+      - name: Every tool the docs name is in the hosted server's default tool list
         run: |
-          git clone -q --depth 1 https://github.com/crossly-dev/crossly-skills /tmp/upstream
-          status=0
-          for d in skills/*/; do
-            s=$(basename "$d")
-            diff -u "/tmp/upstream/skills/$s/SKILL.md" "skills/$s/SKILL.md" || { echo "::error file=skills/$s/SKILL.md::differs from crossly-skills"; status=1; }
-          done
-          exit $status
+          node --input-type=module <<'EOF'
+          import { readFileSync } from 'node:fs';
+          import { execSync } from 'node:child_process';
+          const res = await fetch('https://crossly.net/mcp', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+          });
+          if (!res.ok) throw new Error(`tools/list answered ${res.status}`);
+          let text = (await res.text()).trim();
+          if (!text.startsWith('{')) {
+            text = text.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).join('');
+          }
+          const live = new Set(JSON.parse(text).result.tools.map((t) => t.name));
+          if (live.size < 20) throw new Error(`only ${live.size} tools listed`);
+          let bad = 0;
+          for (const file of execSync('git ls-files "*.md"', { encoding: 'utf8' }).split('\n').filter(Boolean)) {
+            readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+              for (const m of line.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)) {
+                if (live.has(m[1])) continue;
+                console.log(`::error file=${file},line=${i + 1}::\`${m[1]}\` is not in the default tool list`);
+                bad++;
+              }
+            });
+          }
+          console.log(`${live.size} live tools, ${bad} unknown names`);
+          process.exit(bad ? 1 : 0);
+          EOF

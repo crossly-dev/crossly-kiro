@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "crossly",
-  "version": "1.1.0",
-  "description": "Run a reselling business from Kiro: crosspost listings to eBay, Poshmark, Mercari, Depop, Etsy and more, get a daily sales report, answer offers and fix stock problems through Crossly's hosted MCP server (OAuth sign-in, no API key).",
+  "version": "1.2.0",
+  "description": "Run your Crossly store from Kiro: crosspost inventory items to eBay, Poshmark, Mercari, Depop, Etsy and more, sales reports, offers and stock fixes via Crossly's hosted MCP server (sign in to Crossly with OAuth, no API key). Some tools (Magic List, suggested replies) send item photos, listing details or messages to an AI model run not by Crossly but by the AI provider set for the seller's account: OpenAI, Anthropic, Google, Groq, OpenRouter, xAI, Together AI or their own endpoint.",
   "author": {
     "name": "Crossly",
     "email": "support@crossly.net",
